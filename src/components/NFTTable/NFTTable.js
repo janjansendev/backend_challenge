@@ -63,6 +63,7 @@ const NFTTable = ({ nftData, type, setCurrentTab, currentTab }) => {
   return (
     <div className="main-table-wrapper">
       <DataTable
+        keyField="_id"
         columns={TableColumns({ setCurrentTab, currentTab })}
         data={nftData}
         customStyles={tableStyles}

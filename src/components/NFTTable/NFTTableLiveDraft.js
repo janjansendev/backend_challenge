@@ -63,6 +63,7 @@ const NFTTableLiveDraft = ({ nftData, type, setCurrentTab, currentTab }) => {
   return (
     <div className="main-table-wrapper">
       <DataTable
+        keyField="_id"
         columns={TableColumnsLiveDraft({ setCurrentTab, currentTab })}
         data={nftData}
         customStyles={tableStyles}

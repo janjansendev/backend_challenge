@@ -1,15 +1,29 @@
-import React, { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+
 import { getEthPriceNow } from '../helpers/getCryptoPrice';
-import { useState } from 'react';
 
 export const useCurrentEthPrice = () => {
-  const [usdPrice, setUsdPrice] = useState(0);
+  const [priceData, setPriceData] = useState(null);
 
   useEffect(() => {
-    getEthPriceNow().then((data) => {
-      setUsdPrice(Object.values(data)[0]);
-    });
+    let isMounted = true;
+
+    getEthPriceNow()
+      .then((data) => {
+        if (isMounted) {
+          setPriceData(data);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setPriceData({ MATIC: {} });
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  return usdPrice;
+  return priceData;
 };

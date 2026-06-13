@@ -1,10 +1,11 @@
 {
     "name": "Yootribe",
     "version": "0.1.0",
-    "private": true,
-    "scripts": {
+  "private": true,
+  "proxy": "http://localhost:7645",
+  "scripts": {
         "start": "concurrently \"npm run start-server\" \"npm run start-front\" --kill-others --kill-others-on-fail",
-        "start-front": "set PORT=3624 && set REACT_APP_API=http://localhost:7645 && react-app-rewired start",
+        "start-front": "PORT=3624 REACT_APP_API=http://localhost:7645 react-app-rewired start",
         "start-server": "nodemon server/app.js --watch server/*",
         "build": "react-app-rewired build",
         "test": "react-app-rewired test",

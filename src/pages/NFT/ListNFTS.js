@@ -1,16 +1,32 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 
 import DashContent from '../../components/micro/DashContent';
 import NFTTable from '../../components/NFTTable/NFTTable';
 import NFTTableLiveDraft from '../../components/NFTTable/NFTTableLiveDraft';
+import {
+  isWalletConnected,
+  WALLET_REQUIRED_FOR_NFT_MESSAGE,
+} from '../../api/requests/Token';
 
 import mailChimpIcon from '../../assets/img/mail-chanp.png';
 
 const DraftNFT = ({ setCurrentTab, currentTab }) => {
   const navigate = useNavigate();
   const draftNfts = useSelector((state) => state.nft.nfts) || [];
+
+  const handleCreateNewNft = () => {
+    if (!isWalletConnected()) {
+      toast.error(WALLET_REQUIRED_FOR_NFT_MESSAGE, {
+        position: toast.POSITION.TOP_RIGHT,
+      });
+      return;
+    }
+
+    navigate('/dashboard/nfts/create/', { state: { currentTab } });
+  };
 
   const currentNFts = [...draftNfts]
     .filter((item) => {
@@ -36,7 +52,7 @@ const DraftNFT = ({ setCurrentTab, currentTab }) => {
           <div className={'create-listed'}>
             <div>{`${currentNFts?.length} NFTs listed`}</div>
             <button
-              onClick={() => navigate('/dashboard/nfts/create/', { state: { currentTab } })}
+              onClick={handleCreateNewNft}
               className={'action-button'}
             >
               <img src={mailChimpIcon} alt={'create-nft-icon'} />

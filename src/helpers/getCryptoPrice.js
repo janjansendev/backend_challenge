@@ -1,33 +1,54 @@
-const defaultCurrencies = 'BTC,USD,EUR,AUD,CHF,CAD,GBP';
+const DEFAULT_CURRENCIES = ['btc', 'usd', 'eur', 'aud', 'chf', 'cad', 'gbp'];
+const COINGECKO_MATIC_ID = 'polygon-ecosystem-token';
 
-exports.getEthPriceNow = async (toSymbol) => {
-  let now = new Date().getTime();
-  let ts = new Date(now);
-
-  // params
+const normalizeSymbols = (toSymbol) => {
   if (typeof toSymbol === 'string') {
-    toSymbol = toSymbol.toUpperCase();
-  } else {
-    toSymbol = defaultCurrencies;
+    return toSymbol
+      .split(',')
+      .map((symbol) => symbol.trim().toLowerCase())
+      .filter(Boolean);
   }
 
-  const query = new URLSearchParams({
-    fsym: 'MATIC',
-    tsyms: toSymbol,
-    sign: true,
-  });
-
-  const response = await fetch(`https://min-api.cryptocompare.com/data/price?${query.toString()}`, {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-  });
-
-  return {
-    [ts]: {
-      MATIC: await response.json(),
-    },
-  };
+  return DEFAULT_CURRENCIES;
 };
+
+const mapCoinGeckoResponse = (payload, symbols) => {
+  const prices = payload?.[COINGECKO_MATIC_ID] || {};
+
+  return symbols.reduce((result, symbol) => {
+    const value = prices[symbol];
+
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      result[symbol.toUpperCase()] = value;
+    }
+
+    return result;
+  }, {});
+};
+
+export async function getEthPriceNow(toSymbol) {
+  const symbols = normalizeSymbols(toSymbol);
+  const vsCurrencies = symbols.join(',');
+
+  try {
+    const response = await fetch(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${COINGECKO_MATIC_ID}&vs_currencies=${vsCurrencies}`
+    );
+
+    if (!response.ok) {
+      throw new Error(`Price request failed with status ${response.status}`);
+    }
+
+    const payload = await response.json();
+    const MATIC = mapCoinGeckoResponse(payload, symbols);
+
+    if (!Object.keys(MATIC).length) {
+      throw new Error('No MATIC price data returned');
+    }
+
+    return { MATIC };
+  } catch (error) {
+    console.warn('getEthPriceNow failed:', error.message);
+    return { MATIC: {} };
+  }
+}

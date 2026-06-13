@@ -3,7 +3,7 @@ import { useDispatch } from 'react-redux';
 import { registerWallet } from '../../../api';
 import { IntlTelInputByIp } from '../../../components/IntlTelInputByIp';
 import { login } from '../../../store/authSlice';
-import { Web3Button } from '@web3modal/react'
+import { MetaMaskConnect } from '../../../components/Wallet';
 
 
 
@@ -87,7 +87,15 @@ export const RegisterWallet = () => {
               <div className="col-md-8">
                 <div className="register-sec user-reg">
                   <h3>Sign up with for NFT</h3>
-                  <Web3Button/>
+                  <MetaMaskConnect
+                    buttonLabel="Connect Wallet"
+                    onConnected={(state) => {
+                      setRegisterData((prev) => ({ ...prev, wallet_address: state.address }));
+                    }}
+                    onDisconnected={() => {
+                      setRegisterData((prev) => ({ ...prev, wallet_address: undefined }));
+                    }}
+                  />
                   <p>
                     Take part in this adventure on a collaborative journey
                   </p>
@@ -248,24 +256,6 @@ export const RegisterWallet = () => {
                           Add avatar
                         </button>
                         <br/>
-                        <button
-                          type="button"
-                          id="avatar-input-button"
-                          onClick={(e) => {
-
-                          }}
-                          style={{
-                            margin: '0',
-                            width: '100%',
-                            backgroundColor: '#369eb2',
-                            borderColor: '#369eb2',
-                          }}
-                          className="btn btn-primary btn-custom"
-                        >
-                          Connect Wallet
-                        </button>
-                       
-
                         {avatarError ? <p className={'error'}>{avatarError}</p> : null}
                       </div>
                     </div>
