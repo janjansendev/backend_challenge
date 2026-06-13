@@ -14,28 +14,49 @@ import CreateNFTPacks from '../../components/NFT/CreatePacks';
 
 import { useSelector } from 'react-redux';
 import { PageHeader } from '../../components/PageHeader';
+import { useWallet } from '../../context/WalletContext';
+import { WALLET_REQUIRED_FOR_NFT_MESSAGE } from '../../api/requests/Token';
 
 const CreateNFT = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { handleToast } = useContext(ToastContext);
+  const { isConnected } = useWallet();
 
   const [currentTab, setCurrentTab] = useState('info');
   const [nftData, setNftData] = useState({});
 
   const handleDraftNft = async (nftVal) => {
-    dispatch(createNFT(nftVal));
+    const result = await dispatch(createNFT(nftVal));
+
+    if (createNFT.rejected.match(result)) {
+      return;
+    }
+
     navigate('/dashboard/nfts');
     handleToast(`Succesfully saved ${nftVal.name}`, 'success');
   };
 
   useEffect(() => {
-    if (currentTab === 'finish') {
+    if (currentTab !== 'finish') {
+      return undefined;
+    }
+
+    const publishNft = async () => {
       const tempNFT = { ...nftData, status: 'ready', paid: true };
-      dispatch(createNFT(tempNFT));
+      const result = await dispatch(createNFT(tempNFT));
+
+      if (createNFT.rejected.match(result)) {
+        return;
+      }
+
       navigate('/dashboard/nfts');
       handleToast(`Succesfully published ${tempNFT.name}`, 'success');
-    }
+    };
+
+    publishNft();
+
+    return undefined;
   }, [currentTab]);
 
   const nftCounts = useSelector((state) => state.nft.totalCount);
@@ -92,6 +113,14 @@ const CreateNFT = () => {
         title={tabs[currentTab]?.title}
         description="Re-invent your relationship with your customers, fans, leads...<br>Go beyond and have unforgettable experiences tied to your NFT and your target group."
       />
+
+      {!isConnected && (
+        <div className="container" style={{ marginTop: '16px' }}>
+          <div className="wallet-alert wallet-alert--error">
+            <p>{WALLET_REQUIRED_FOR_NFT_MESSAGE}</p>
+          </div>
+        </div>
+      )}
 
       {currentTab === 'info' && (
         <CreateNFTInfo

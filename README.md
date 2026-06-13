@@ -99,3 +99,5 @@ See the section about [deployment](https://facebook.github.io/create-react-app/d
 
 ### Module not found errors
 **Solution:** Delete `node_modules` folder and run `yarn install` again
+
+PORT=3624 REACT_APP_API=http://localhost:7645 yarn react-app-rewired start

@@ -14,6 +14,8 @@ import { updateNFT } from './store/nftSlice';
 import { ToastContext } from './context/ToastContext';
 import { PageHeader } from './components/PageHeader';
 import UpdateNFTConfirmation from './components/NFT/CreateConfirmation';
+import { useWallet } from './context/WalletContext';
+import { WALLET_REQUIRED_FOR_NFT_MESSAGE } from './api/requests/Token';
 
 const UpdateNft = () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,6 +23,7 @@ const UpdateNft = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { handleToast } = useContext(ToastContext);
+  const { isConnected } = useWallet();
 
   const { id } = useParams();
 
@@ -32,15 +35,19 @@ const UpdateNft = () => {
 
   const handleUpdate = async (data) => {
     const tempNft = { ...nftData, ...data, image: nftImage, status: 'draft' };
-    dispatch(updateNFT(tempNft)).then((response) => {
-      if (updateNFTPayment === true){
-        handleToast(`Update of ${tempNft.name} is successful`, 'success');
-        navigate('/dashboard/nfts');
-      }else{
-        setDataEdit({...nftData, ...data});
-        setUpdateNFTPayment(true);
-      }
-    });
+    const result = await dispatch(updateNFT(tempNft));
+
+    if (updateNFT.rejected.match(result)) {
+      return;
+    }
+
+    if (updateNFTPayment === true) {
+      handleToast(`Update of ${tempNft.name} is successful`, 'success');
+      navigate('/dashboard/nfts');
+    } else {
+      setDataEdit({ ...nftData, ...data });
+      setUpdateNFTPayment(true);
+    }
   };
 
   const nftCounts = useSelector((state) => state.nft.totalCount);
@@ -116,7 +123,14 @@ const UpdateNft = () => {
         />
        :
         <PageHeader tabs={tabs} currentTab={'edit'} title={nftData?.name} description={nftData?.description} />}
-      
+
+      {!isConnected && (
+        <div className="container" style={{ marginTop: '16px' }}>
+          <div className="wallet-alert wallet-alert--error">
+            <p>{WALLET_REQUIRED_FOR_NFT_MESSAGE}</p>
+          </div>
+        </div>
+      )}
  
       {updateNFTPayment?
         <UpdateNFTConfirmation

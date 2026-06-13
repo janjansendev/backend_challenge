@@ -15,7 +15,8 @@ fs
     return (file.indexOf('.') !== 0) && (file !== basename) && (file.slice(-3) === '.js');
   })
   .forEach(file => {
-    const model = sequelize['import'](path.join(__dirname, file));
+    const modelDefiner = require(path.join(__dirname, file));
+    const model = modelDefiner(sequelize, Sequelize);
     db[model.name] = model;
   });
 

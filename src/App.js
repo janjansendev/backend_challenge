@@ -8,6 +8,9 @@ import Routes from './routes/routes';
 import AppProvider from './context/AppContext.js';
 import ModalProvider from './context/ModalContext.js';
 import ToastProvider from './context/ToastContext.js';
+import { WalletProvider } from './context/WalletContext.js';
+import WalletNetworkNotifier from './components/Wallet/WalletNetworkNotifier';
+import WalletAccountNotifier from './components/Wallet/WalletAccountNotifier';
 
 const App = () => {
   return (
@@ -15,9 +18,13 @@ const App = () => {
       <BrowserRouter>
         <AppProvider>
           <ToastProvider>
-            <ModalProvider>
-              <Routes />
-            </ModalProvider>
+            <WalletProvider>
+              <WalletNetworkNotifier />
+              <WalletAccountNotifier />
+              <ModalProvider>
+                <Routes />
+              </ModalProvider>
+            </WalletProvider>
           </ToastProvider>
         </AppProvider>
       </BrowserRouter>

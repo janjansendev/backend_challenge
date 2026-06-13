@@ -3,13 +3,80 @@ import { getInitialCampaigns } from './campaignSlice';
 import { toast } from 'react-toastify';
 import { getInitialCounts } from './dashboardSlice';
 import { ApiAxios } from '../api/Api';
+import {
+  getConnectedWalletAddress,
+  recordNftAnalytics,
+  WALLET_REQUIRED_FOR_NFT_MESSAGE,
+} from '../api/requests/Token';
+
+const ensureWalletConnected = (rejectWithValue) => {
+  if (!getConnectedWalletAddress()) {
+    return rejectWithValue({
+      error: WALLET_REQUIRED_FOR_NFT_MESSAGE,
+    });
+  }
+
+  return null;
+};
+
+const syncNftAnalytics = async ({ nft, action, getState }) => {
+  const walletAddress = getConnectedWalletAddress();
+
+  if (!walletAddress) {
+    return;
+  }
+
+  try {
+    await recordNftAnalytics({
+      walletAddress,
+      name: nft.name,
+      symbol: nft.symbol || nft.name,
+      action,
+      nftId: nft._id,
+    });
+  } catch (error) {
+    console.warn('Failed to record NFT analytics:', error);
+  }
+};
 
 // Helper function to save NFTs to localStorage
+const serializeNftsForStorage = (nfts) =>
+  nfts.map((nft) => {
+    const shouldStripImage =
+      typeof nft.image === 'string' &&
+      nft.image.startsWith('data:') &&
+      nft.image.length > 32768;
+
+    if (!shouldStripImage) {
+      return nft;
+    }
+
+    return {
+      ...nft,
+      image: null,
+    };
+  });
+
 const saveNFTsToLocalStorage = (nfts) => {
+  if (!Array.isArray(nfts)) {
+    return;
+  }
+
   try {
-    localStorage.setItem('test-nfts', JSON.stringify(nfts));
+    localStorage.setItem('test-nfts', JSON.stringify(serializeNftsForStorage(nfts)));
   } catch (error) {
     console.error('Error saving NFTs to localStorage:', error);
+
+    try {
+      const minimalNfts = nfts.map(({ image, ...nft }) => ({
+        ...nft,
+        image: typeof image === 'string' && !image.startsWith('data:') ? image : null,
+      }));
+
+      localStorage.setItem('test-nfts', JSON.stringify(minimalNfts));
+    } catch (fallbackError) {
+      console.error('Error saving minimal NFTs to localStorage:', fallbackError);
+    }
   }
 };
 
@@ -51,16 +118,24 @@ export const updateFreshNft = createAsyncThunk('nft/updateFreshNft', async (nfts
 export const deleteNFT = createAsyncThunk(
   'nft/delete',
   async (id, { getState, rejectWithValue, dispatch }) => {
-    const { auth } = getState();
-    
+    const walletError = ensureWalletConnected(rejectWithValue);
+    if (walletError) {
+      return walletError;
+    }
+
+    const { auth, nft } = getState();
+    const deletedNft = nft.nfts.find((item) => item._id === id) || { _id: id, name: 'NFT' };
+
     // TEST MODE: Mock NFT deletion
     if (auth.value.user?._id === 'test-user-123') {
+      await syncNftAnalytics({ nft: deletedNft, action: 'delete', getState });
       return { _id: id, message: 'NFT deleted successfully' };
     }
-    
+
     try {
       const { data } = await ApiAxios.delete(`/nfts/${id}`);
 
+      await syncNftAnalytics({ nft: deletedNft, action: 'delete', getState });
       await dispatch(updateFreshNft(data.nfts));
 
       return data;
@@ -73,6 +148,11 @@ export const deleteNFT = createAsyncThunk(
 export const updateNFT = createAsyncThunk(
   'nft/update',
   async (nft, { rejectWithValue, getState, dispatch }) => {
+    const walletError = ensureWalletConnected(rejectWithValue);
+    if (walletError) {
+      return walletError;
+    }
+
     const { auth } = getState();
     
     // TEST MODE: Mock NFT update
@@ -98,6 +178,7 @@ export const updateNFT = createAsyncThunk(
         updated_at: new Date().toISOString(),
         image: imageUrl // Use serializable image URL
       };
+      await syncNftAnalytics({ nft: mockNFT, action: 'update', getState });
       return { nft: mockNFT };
     }
     
@@ -106,6 +187,11 @@ export const updateNFT = createAsyncThunk(
         headers: {
           'Content-Type': 'multipart/form-data'
         }
+      });
+      await syncNftAnalytics({
+        nft: data.nft || nft,
+        action: 'update',
+        getState,
       });
       return data;
     } catch (err) {
@@ -117,6 +203,11 @@ export const updateNFT = createAsyncThunk(
 export const createNFT = createAsyncThunk(
   'nft/create',
   async (nft, { rejectWithValue, getState, dispatch }) => {
+    const walletError = ensureWalletConnected(rejectWithValue);
+    if (walletError) {
+      return walletError;
+    }
+
     const { auth } = getState();
     
     // TEST MODE: Mock NFT creation
@@ -149,6 +240,7 @@ export const createNFT = createAsyncThunk(
         created_at: new Date().toISOString(),
         image: imageUrl // Replace File with serializable data URL
       };
+      await syncNftAnalytics({ nft: mockNFT, action: 'create', getState });
       return { nft: mockNFT };
     }
     
@@ -166,6 +258,11 @@ export const createNFT = createAsyncThunk(
       );
 
       await dispatch(updateFreshNft(data.nfts));
+      await syncNftAnalytics({
+        nft: data.nft || { ...nft, _id: data._id },
+        action: 'create',
+        getState,
+      });
 
       return data;
     } catch (err) {
@@ -276,23 +373,21 @@ const NFTSlice = createSlice({
         position: toast.POSITION.TOP_RIGHT
       });
     });
-    builder.addCase(deleteNFT.fulfilled, (state, { payload }) => {
-      // Remove the deleted NFT from Redux state
-      // Note: The payload from deleteNFT includes the message, not the deleted NFT
-      // We need to check if payload includes the NFT ID or we handle it differently
-      if (payload?._id) {
-        state.nfts = state.nfts.filter(nft => nft._id !== payload._id);
+    builder.addCase(deleteNFT.fulfilled, (state, { payload, meta }) => {
+      const deletedId = payload?._id || meta.arg;
+
+      if (deletedId) {
+        state.nfts = state.nfts.filter((nft) => nft._id !== deletedId);
         state.totalCount = state.nfts.length;
-        
-        // Save to localStorage for persistence
         saveNFTsToLocalStorage(state.nfts);
       }
+
       toast.success(`Successfully deleted`, {
         position: toast.POSITION.TOP_RIGHT
       });
     });
     builder.addCase(deleteNFT.rejected, ({ payload }) => {
-      toast.error(payload.error, {
+      toast.error(payload?.error || payload?.message || 'Failed to delete NFT', {
         position: toast.POSITION.TOP_RIGHT
       });
     });
@@ -312,12 +407,12 @@ const NFTSlice = createSlice({
       });
     });
     builder.addCase(updateNFT.rejected, ({ payload }) => {
-      toast.error(payload.error, {
+      toast.error(payload?.error || payload?.message || 'Failed to update NFT', {
         position: toast.POSITION.TOP_RIGHT
       });
     });
     builder.addCase(createNFT.rejected, ({ payload }) => {
-      toast.error(payload.error, {
+      toast.error(payload?.error || payload?.message || 'Failed to create NFT', {
         position: toast.POSITION.TOP_RIGHT
       });
     });

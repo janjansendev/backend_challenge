@@ -37,12 +37,17 @@ const CreateNFTConfirmation = ({ nftData, setNftData, handleDraftNft, setCurrent
     return number;
   };
 
-  const handleFinishUpdate=()=>{
+  const handleFinishUpdate = async () => {
     const tempNFT = { ...nftData, status: 'ready', paid: true };
-    dispatch(updateNFT(tempNFT));
+    const result = await dispatch(updateNFT(tempNFT));
+
+    if (updateNFT.rejected.match(result)) {
+      return;
+    }
+
     handleToast(`Succesfully published ${tempNFT.name}`, 'success');
     navigate('/dashboard/nfts');
-  }
+  };
 
   return (
     <DashContent>
