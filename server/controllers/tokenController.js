@@ -1,4 +1,5 @@
-const { Token } = require("../models");
+const { Token } = require('../models');
+const { ethers } = require('ethers');
 
 module.exports = {
   list(req, res) {
@@ -28,10 +29,9 @@ module.exports = {
   },
 
   delete(req, res) {
-      
     const { address } = req.body;
 
-    console.log(req.body)
+    console.log(req.body);
 
     Token.destroy({
       where: {
@@ -41,13 +41,38 @@ module.exports = {
       .then((status) =>
         res.status(201).json({
           error: false,
-          message: "token has been deleted",
+          message: 'token has been deleted',
         })
       )
       .catch((error) =>
         res.json({
           error: true,
           error: error,
+        })
+      );
+  },
+  // Returns total NFT count and unique valid Ethereum wallet addresses
+  nftAnalytics(req, res) {
+    Token.findAll({})
+      .then((tokens) => {
+        const validAddresses = tokens
+          .map((token) => token.address)
+          .filter((address) => address && ethers.utils.isAddress(address));
+
+        const uniqueAddresses = [...new Set(validAddresses)];
+
+        res.status(200).json({
+          error: false,
+          data: {
+            totalNFTs: tokens.length,
+            walletAddresses: uniqueAddresses,
+          },
+        });
+      })
+      .catch((error) =>
+        res.status(500).json({
+          error: true,
+          message: error.message,
         })
       );
   },
